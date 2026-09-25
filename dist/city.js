@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {project,polygonCenter,polygonArea,pointInPolygon,distance,randomSeed,SpatialHash,clamp,circlePolygon} from './core.js';
 import {box} from './actors.js';
+import {buildGround} from './ground.js';
 import {createLandmark,createHistoricHouse} from './landmarks.js';
 import {roadClearance,junctionApproaches,cornerPositions} from './street-furniture.js';
 
@@ -8,30 +9,29 @@ import {surfaceTexture as texture,foliageMaterial} from './surfaces.js';
 const tempMatrix=new THREE.Matrix4(),tempPos=new THREE.Vector3(),tempQuat=new THREE.Quaternion(),tempScale=new THREE.Vector3();
 function mergeGeometry(geometries){let total=0;const gs=geometries.map(g=>g.index?g.toNonIndexed():g);for(const g of gs)total+=g.attributes.position.count;const out=new THREE.BufferGeometry();for(const [name,size] of [['position',3],['normal',3],['uv',2]]){const arr=new Float32Array(total*size);let offset=0;for(const g of gs){const a=g.attributes[name];if(a)arr.set(a.array,offset);offset+=g.attributes.position.count*size;}out.setAttribute(name,new THREE.BufferAttribute(arr,size));}out.computeBoundingSphere();for(const g of gs)g.dispose();return out;}
 export class City{
- constructor(scene,map,data){this.scene=scene;this.map=map;this.data=data;this.rng=randomSeed(926);this.colliders=new SpatialHash(28);this.batches=new Map();this.instances=new Map();this.windows=[];this.lights=[];this.signalMeshes=[];this.signalNodes=new Set();this.lampPositions=[];this.furniturePositions=[];this.landmarks=[];this.treeCount=0;this.genericCount=0;this.mats={
+ constructor(scene,map,data,ground){this.scene=scene;this.map=map;this.data=data;this.rng=randomSeed(926);this.colliders=new SpatialHash(28);this.batches=new Map();this.instances=new Map();this.windows=[];this.lights=[];this.signalMeshes=[];this.signalNodes=new Set();this.lampPositions=[];this.furniturePositions=[];this.landmarks=[];this.treeCount=0;this.genericCount=0;this.mats={
   road:new THREE.MeshStandardMaterial({map:texture('road'),roughness:.94,color:0x959d9e}),paving:new THREE.MeshStandardMaterial({map:texture('paving'),roughness:1,color:0xc6c7c2}),curb:new THREE.MeshStandardMaterial({color:0xbbb8a8,roughness:1}),yellow:new THREE.MeshStandardMaterial({color:0xdacb77,roughness:.9}),grass:new THREE.MeshStandardMaterial({color:0x73856a,roughness:1}),white:new THREE.MeshStandardMaterial({color:0xe5e1c8,roughness:.9}),roof:new THREE.MeshStandardMaterial({color:0x898a82,roughness:1}),trunk:new THREE.MeshStandardMaterial({color:0x686044,roughness:1}),leaf:new THREE.MeshStandardMaterial({color:0x718348,roughness:1,flatShading:false,side:THREE.DoubleSide}),metal:new THREE.MeshStandardMaterial({color:0x3e4744,metalness:.5,roughness:.6}),wood:new THREE.MeshStandardMaterial({color:0x956846,roughness:1}),dark:new THREE.MeshStandardMaterial({color:0x3f504f,roughness:.9}),lamp:new THREE.MeshStandardMaterial({color:0xf2e1aa,emissive:0xffd894,emissiveIntensity:.1}),blue:new THREE.MeshStandardMaterial({color:0x2d5668,roughness:.6})};
- this.foliage=foliageMaterial();this.wallMats=Array.from({length:8},(_,i)=>{const m=new THREE.MeshStandardMaterial({map:texture('wall',i),emissiveMap:texture('emission',i),emissive:0xffdeab,emissiveIntensity:0,roughness:.93,bumpMap:texture('wall',i),bumpScale:.028});this.windows.push(m);return m;});
- this.build();}
+ this.foliage=foliageMaterial();this.wallMats=Array.from({length:8},(_,i)=>{const m=new THREE.MeshStandardMaterial({map:texture('wall',i),emissiveMap:texture('emission',i),emissive:0xffdeab,emissiveIntensity:0,roughness:.93,bumpMap:texture('wall',i),bumpScale:.012});this.windows.push(m);return m;});
+ this.ground=ground;this.build();}
  inside(p,margin=0){const b=this.map.bounds;return p.x>b.minX+margin&&p.x<b.maxX-margin&&p.z>b.minZ+margin&&p.z<b.maxZ-margin;}
  batch(geometry,material,x=0,z=0){const key=material.uuid+':'+Math.floor(x/250)+','+Math.floor(z/250);if(!this.batches.has(key))this.batches.set(key,{material,geos:[]});this.batches.get(key).geos.push(geometry);}
  cube(material,x,y,z,w,h,d,rotation=0){const g=new THREE.BoxGeometry(w,h,d);g.rotateY(rotation);g.translate(x,y,z);this.batch(g,material,x,z);}
  instance(type,geo,material,x,y,z,sx,sy,sz,rotation=0,color=null){if(!this.instances.has(type))this.instances.set(type,{geo,material,items:[]});tempPos.set(x,y,z);tempQuat.setFromAxisAngle(new THREE.Vector3(0,1,0),rotation);tempScale.set(sx,sy,sz);tempMatrix.compose(tempPos,tempQuat,tempScale);this.instances.get(type).items.push({matrix:tempMatrix.clone(),color});}
  polygon(points,y,material){if(points.length<3)return;const s=new THREE.Shape(points.map(p=>new THREE.Vector2(p.x,-p.z))),g=new THREE.ShapeGeometry(s);g.rotateX(-Math.PI/2);g.translate(0,y,0);const uv=g.attributes.uv;for(let i=0;i<uv.count;i++){uv.setXY(i,uv.getX(i)/8,uv.getY(i)/8);}const c=polygonCenter(points);this.batch(g,material,c.x,c.z);}
- strip(a,b,width,y,material){const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(!len)return;const g=new THREE.PlaneGeometry(width,len);g.rotateX(-Math.PI/2);g.rotateY(Math.atan2(dx,dz));g.translate((a.x+b.x)/2,y,(a.z+b.z)/2);const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*width/8,uv.getY(i)*len/8);this.batch(g,material,(a.x+b.x)/2,(a.z+b.z)/2);}
  build(){
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(10000,10000),new THREE.MeshStandardMaterial({color:0x96968a,roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.y=-.14;ground.receiveShadow=true;this.scene.add(ground);
+  buildGround(this,this.ground);
   for(const s of this.map.segments){if(!this.inside(polygonCenter([s.a,s.b]),-150))continue;const w=s.width;
-   if(s.road.drive||s.road.tags.highway==='pedestrian'){this.strip(s.a,s.b,w+5.2,.035,this.mats.curb);this.strip(s.a,s.b,w+4.6,.05,this.mats.paving);this.strip(s.a,s.b,w,.065,s.road.tags.highway==='living_street'||!s.road.drive?this.mats.paving:this.mats.road);
+   if(s.road.drive||s.road.tags.highway==='pedestrian'){
     const dx=(s.b.x-s.a.x)/s.len,dz=(s.b.z-s.a.z)/s.len;
     if(s.road.drive&&s.len>18&&s.road.tags.highway!=='living_street'){
-     if(!s.road.oneway)for(let t=6;t<s.len-5;t+=9){const a={x:s.a.x+dx*t,z:s.a.z+dz*t},b={x:s.a.x+dx*Math.min(t+3.4,s.len-5),z:s.a.z+dz*Math.min(t+3.4,s.len-5)};this.strip(a,b,.13,.08,this.mats.yellow);}
-     if(s.len>45){for(const end of [0,1]){const base=end?s.b:s.a,dir=end?-1:1;for(let k=-w/2+1;k<w/2;k+=1.15){const px=base.x+dx*dir*9+dz*k,pz=base.z+dz*dir*9-dx*k;this.cube(this.mats.white,px,.082,pz,.6,.016,3.5,Math.atan2(dx,dz));}}
+     if(s.len>45){
      for(let t=22;t<s.len-16;t+=52){const side=t%104<52?1:-1,px=s.a.x+dx*t+dz*(w/2+1.5)*side,pz=s.a.z+dz*t-dx*(w/2+1.5)*side;this.streetLamp(px,pz,Math.atan2(dx,dz)+side*Math.PI/2);}}
     }
-   }else this.strip(s.a,s.b,w,.028,this.mats.paving);
+   }
   }
-  for(const park of this.map.parks){if(!this.inside(polygonCenter(park.points),-150))continue;this.polygon(park.points,.027,this.mats.grass);const c=polygonCenter(park.points),area=polygonArea(park.points),isPlaza=park.tags.name==='Plaza Independencia';if(area>1500){const xs=park.points.map(p=>p.x),zs=park.points.map(p=>p.z);const minX=Math.min(...xs),maxX=Math.max(...xs),minZ=Math.min(...zs),maxZ=Math.max(...zs);for(let i=0;i<Math.min(180,area/110);i++){const p={x:minX+this.rng()*(maxX-minX),z:minZ+this.rng()*(maxZ-minZ)};if(!pointInPolygon(p,park.points))continue;if(isPlaza&&distance(p,c)<17)continue;const road=this.map.nearRoad(p,false);if(road.distance<road.seg.width/2+2)continue;this.tree(p.x,p.z,4+this.rng()*4);}
-   if(isPlaza){this.plazaCenter=c;for(let i=0;i<park.points.length-1;i++){const a=park.points[i],b=park.points[i+1];this.strip(c,{x:(a.x+b.x)/2,z:(a.z+b.z)/2},5.5,.079,this.mats.paving);}const g=new THREE.CircleGeometry(15,48);g.rotateX(-Math.PI/2);g.translate(c.x,.08,c.z);this.batch(g,this.mats.paving,c.x,c.z);this.monument(c);this.landmarks.push({name:'Plaza Independencia',...c,id:'plaza'});for(let a=0;a<Math.PI*2;a+=Math.PI/4){const x=c.x+Math.sin(a)*24,z=c.z+Math.cos(a)*24;this.bench(x,z,-a);this.streetLamp(x+2,z,-a);}}}
+  for(const park of this.map.parks){if(!this.inside(polygonCenter(park.points),-150))continue;const c=polygonCenter(park.points),area=polygonArea(park.points),isPlaza=park.tags.name==='Plaza Independencia';if(area>1500){const xs=park.points.map(p=>p.x),zs=park.points.map(p=>p.z);const minX=Math.min(...xs),maxX=Math.max(...xs),minZ=Math.min(...zs),maxZ=Math.max(...zs);for(let i=0;i<Math.min(180,area/110);i++){const p={x:minX+this.rng()*(maxX-minX),z:minZ+this.rng()*(maxZ-minZ)};if(!pointInPolygon(p,park.points))continue;if(isPlaza&&distance(p,c)<17)continue;const road=this.map.nearRoad(p,false);if(road.distance<road.seg.width/2+2)continue;this.tree(p.x,p.z,4+this.rng()*4);}
+   if(isPlaza){this.plazaCenter=c;this.monument(c);this.landmarks.push({name:'Plaza Independencia',...c,id:'plaza'});for(let a=0;a<Math.PI*2;a+=Math.PI/4){const x=c.x+Math.sin(a)*24,z=c.z+Math.cos(a)*24;this.bench(x,z,-a);this.streetLamp(x+2,z,-a);}}}
   }
   const landmarkIds=new Set([98347976,98348068,98715290]);
   for(const b of this.map.buildings){const c=polygonCenter(b.points);if(!this.inside(c,-40)||polygonArea(b.points)<12)continue;if(landmarkIds.has(b.id)){this.landmark(b);continue;}this.building(b.points,b.tags,b.id,true);}
@@ -69,7 +69,9 @@ export class City{
   const c=polygonCenter(points),rng=randomSeed(id),area=polygonArea(points);if(area>40000)return;
   const floors=parseFloat(tags['building:levels']);let height=parseFloat(tags.height)||(floors?floors*3.15:5.5+Math.floor(rng()*4)*3.1);if(!floors&&!tags.height&&rng()>.88&&area>180&&area<2500)height=24+rng()*22;height=clamp(height,3.2,90);
   const shape=new THREE.Shape(points.map(p=>new THREE.Vector2(p.x,-p.z)));
-  const g=new THREE.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false,steps:1,UVGenerator:{generateTopUV:(_,v,a,b,c)=>[a,b,c].map(i=>new THREE.Vector2(v[i*3]/12,v[i*3+1]/12)),generateSideWallUV:(_,v,a,b,c,d)=>{const ids=[a,b,c,d],horizontal=Math.hypot(v[a*3]-v[b*3],v[a*3+1]-v[b*3+1]);return ids.map((i,j)=>new THREE.Vector2((j===0||j===3?0:horizontal)/12,v[i*3+2]/12));}}});g.rotateX(-Math.PI/2);g.translate(0,.16,0);this.batch(g,this.wallMats[Math.floor(rng()*this.wallMats.length)],c.x,c.z);this.polygon(points,height+.18,this.mats.roof);
+  const g=new THREE.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false,steps:1,UVGenerator:{generateTopUV:(_,v,a,b,c)=>[a,b,c].map(i=>new THREE.Vector2(v[i*3]/12,v[i*3+1]/12)),generateSideWallUV:(_,v,a,b,c,d)=>{const ids=[a,b,c,d],horizontal=Math.hypot(v[a*3]-v[b*3],v[a*3+1]-v[b*3+1]);return ids.map((i,j)=>new THREE.Vector2((j===0||j===3?0:horizontal)/12,v[i*3+2]/12));}}});const side=g.groups.find(group=>group.materialIndex===1),walls=new THREE.BufferGeometry();
+  for(const name of ['position','normal','uv']){const a=g.attributes[name];walls.setAttribute(name,new THREE.BufferAttribute(a.array.slice(side.start*a.itemSize,(side.start+side.count)*a.itemSize),a.itemSize));}
+  g.dispose();walls.rotateX(-Math.PI/2);walls.translate(0,.16,0);this.batch(walls,this.wallMats[Math.floor(rng()*this.wallMats.length)],c.x,c.z);this.polygon(points,height+.16,this.mats.roof);
   if(distance(c,{x:0,z:0})<550&&area<8000){
    for(let i=0;i<points.length;i++){
     const p=points[i],q=points[(i+1)%points.length],len=distance(p,q);if(len<1)continue;

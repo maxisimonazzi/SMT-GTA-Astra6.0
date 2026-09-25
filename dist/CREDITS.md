@@ -44,6 +44,7 @@ Las fotos retienen iluminación y sombras originales; las uniones y repeticiones
 
 - Three.js r180, © 2010–2025 Three.js Authors, MIT. Texto completo: `vendor/THREE-LICENSE.txt`.
 - Leaflet 1.9.4, © Vladimir Agafonkin / CloudMade y colaboradores, BSD-2-Clause. Texto completo: `vendor/LEAFLET-LICENSE.txt`.
+- Clipper 6.4.2, Angus Johnson y Timo Kähkönen, licencia Boost Software License 1.0; herramienta de generación del suelo durante desarrollo, no se envía al navegador. `data/ground.json` deriva del mismo extracto OSM citado arriba; anchos y marcas siguen siendo aproximaciones.
 - Playwright se usa solo para desarrollo y pruebas; no se envía al navegador del jugador.
 
 ## Límites de fidelidad

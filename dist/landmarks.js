@@ -4,7 +4,8 @@ import {polygonCenter} from './core.js';
 
 // Photo coordinates refer to inspection previews, not edited bitmap assets.
 // The original photographs are retained; UV projection rectifies each visible panel.
-const loader = new THREE.TextureLoader(), materials = new Map();
+const loader = new THREE.TextureLoader(), materials = new Map(), pendingPhotos=[];
+export const waitForLandmarkTextures=()=>Promise.all(pendingPhotos);
 const specs = {
  government: ['gobierno-photo.jpg',1100,825],
  historic: ['casa-photo.jpg',1100,825],
@@ -13,9 +14,10 @@ const specs = {
 };
 function photo(name){
  if(materials.has(name))return materials.get(name);
- const [file]=specs[name],map=loader.load('./assets/'+file);
+ let ready;pendingPhotos.push(new Promise(resolve=>{ready=resolve;}));
+ const [file]=specs[name],map=loader.load('./assets/'+file,ready,undefined,ready);
  map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=8;
- const m=new THREE.MeshStandardMaterial({map,roughness:.96,metalness:0,color:0xe7e5df});
+ const m=new THREE.MeshStandardMaterial({map,roughness:.96,metalness:0,color:0xe7e5df,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
  materials.set(name,m);return m;
 }
 function plain(color){return new THREE.MeshStandardMaterial({color,roughness:.92});}
@@ -37,14 +39,14 @@ function homography(q){
 function panel(group,name,x,y,z,w,h,quad,rotation=0){
  const geo=new THREE.PlaneGeometry(w,h,16,16),uv=geo.attributes.uv,[,iw,ih]=specs[name],warp=homography(quad);
  for(let i=0;i<uv.count;i++){const [u,v]=warp(uv.getX(i),1-uv.getY(i));uv.setXY(i,u/iw,1-v/ih);}
- const m=new THREE.Mesh(geo,photo(name));m.position.set(x,y,z);m.rotation.y=rotation;m.castShadow=true;m.receiveShadow=true;group.add(m);return m;
+ const m=new THREE.Mesh(geo,photo(name));m.position.set(x,y,z);m.rotation.y=rotation;m.userData.photoPanel=true;m.castShadow=false;m.receiveShadow=true;group.add(m);return m;
 }
 function cutout(group,name,sourcePoints,x,y,z,w,h,bounds){
  const [l,t,r,b]=bounds,[,iw,ih]=specs[name];
  const points=sourcePoints.map(([u,v])=>new THREE.Vector2((u-l)/(r-l)*w-w/2,(1-(v-t)/(b-t))*h-h/2));
  const geo=new THREE.ShapeGeometry(new THREE.Shape(points)),pos=geo.attributes.position,uv=geo.attributes.uv;
  for(let i=0;i<pos.count;i++)uv.setXY(i,(l+(pos.getX(i)/w+.5)*(r-l))/iw,1-(t+(.5-pos.getY(i)/h)*(b-t))/ih);
- const m=new THREE.Mesh(geo,photo(name));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;group.add(m);return m;
+ const m=new THREE.Mesh(geo,photo(name));m.position.set(x,y,z);m.userData.photoPanel=true;m.castShadow=false;m.receiveShadow=true;group.add(m);return m;
 }
 function trim(group,material,width,depth,heights){for(const y of heights){box(group,material,0,y,0,width+.35,.24,depth+.35);box(group,material,0,y+.19,0,width+.55,.12,depth+.55);}}
 function dome(group,material,x,y,z,r,h){
@@ -71,7 +73,7 @@ function fitToFootprint(g,b,width,depth,rotation){
  g.rotation.y=Math.atan2(nx,nz);g.scale.set(front.len/width,1,actualDepth/depth);
  g.position.set(front.mid.x-nx*actualDepth/2,0,front.mid.z-nz*actualDepth/2);
 }
-function finish(city,g,record){g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});city.scene.add(g);city.landmarks.push({...record,photoFacade:true});}
+function finish(city,g,record){g.traverse(o=>{if(o.isMesh){o.castShadow=!o.userData.photoPanel;o.receiveShadow=true;}});city.scene.add(g);city.landmarks.push({...record,photoFacade:true});}
 
 export function createLandmark(city,b){
  const c=polygonCenter(b.points),g=new THREE.Group();g.position.set(c.x,0,c.z);
@@ -82,7 +84,7 @@ export function createLandmark(city,b){
   box(g,stone,0,7.8,0,w,15.6,d);trim(g,cornice,w,d,[.5,7.3,15.6]);
   // The central pavilion uses the actual three arches and upper balconies.
   panel(g,'government',0,8.5,face+.06,24,15.0,[[366,358],[741,358],[744,592],[361,592]]);
-  for(const x of [-4.4,0,4.4])panel(g,'government',x,3.26,face+.075,3.05,5.25,rect(457,511,506,591));
+  for(const x of [-4.4,0,4.4])panel(g,'government',x,3.26,face+.13,3.05,5.25,rect(457,511,506,591));
   for(const side of [-1,1])for(let k=0;k<4;k++){
    const x=side*(14.6+k*5.15);
    panel(g,'government',x,8.08,face,5.15,14.2,[[317,401],[365,401],[365,589],[316,592]]);
@@ -134,7 +136,7 @@ export function createLandmark(city,b){
   // Clear central portico from the photo; repeat its unobscured left bay for the right.
   panel(g,'cathedral',-5.5,6.55,front+.48,11.0,12.3,rect(329,530,469,719));
   panel(g,'cathedral',5.5,6.55,front+.48,11.0,12.3,[[469,530],[329,530],[329,719],[469,719]]);
-  for(const x of [-2.0,2.0])panel(g,'cathedral',x,1.62,front+.49,2.0,.95,rect(448,598,454,614));
+  for(const x of [-2.0,2.0])panel(g,'cathedral',x,1.62,front+.56,2.0,.95,rect(448,598,454,614));
   box(g,cornice,0,13.0,front,23.4,.65,1.9);
   const left=[[323,484],[532,405],[532,484]];
   const triangle=cutout(g,'cathedral',left,-5.75,16.0,front+.45,11.5,5.35,[323,405,532,484]);

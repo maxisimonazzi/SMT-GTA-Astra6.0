@@ -1,6 +1,6 @@
 # Tucumán Abierto
 
-Prototipo de juego de conducción y exploración 3D en el navegador. Un sector aproximado de 4 km² del centro de San Miguel de Tucumán, con cartografía real de OpenStreetMap y arquitectura estilizada. Iteración **0.2**, con fachadas fotográficas y ejecución local mediante Docker Desktop.
+Prototipo de juego de conducción y exploración 3D en el navegador. Un sector aproximado de 4 km² del centro de San Miguel de Tucumán, con cartografía real de OpenStreetMap y arquitectura estilizada. Iteración **0.3**, con corrección del titileo, fachadas fotográficas y ejecución local mediante Docker Desktop.
 
 ## Jugar
 
@@ -50,6 +50,17 @@ La fuente tiene 524 vías, 387 edificios y 129 edificios con altura o cantidad d
 
 Casa de Gobierno, Catedral, Casa Histórica y San Francisco incorporan paneles fotográficos rectificados mediante coordenadas UV sobre geometría simple. Hay secciones repetidas, simetrías y laterales aproximados para cubrir sectores ocultos en las fotos. Las fotografías conservan sombras de la toma original: no son materiales PBR ni fotogrametría. San Francisco usa la fachada ocre fotografiada por José Porras en 2007, anterior a la restauración celeste. Plaza Independencia y su monumento conservan geometría simplificada. Las fotografías reales y sus licencias se pueden consultar dentro del juego. No se verificaron las alturas de esos hitos ni las fachadas de cada cuadra. Ver [créditos](dist/CREDITS.md).
 
+## Cambios en 0.3
+
+- Cruces, veredas, senderos y césped unidos y recortados por sectores, en lugar de tiras superpuestas. Texturas continuas en coordenadas del mundo y marcas viales con prioridad de profundidad.
+- Techos sin la segunda tapa que competía con la extrusión; retirada de superficies duplicadas del capó y ajuste de paneles fotográficos y patentes.
+- Suavizado MSAA de hasta cuatro muestras en media/alta, bordes del follaje suavizados y sombras alineadas a una grilla estable.
+- Oclusión ambiental sincronizada con el campo visual y los planos de cámara; las tarjetas transparentes de follaje dejan de producir oclusiones rectangulares.
+- Fondo montañoso occidental integrado al cielo, sin triángulos cortados por la distancia de visión; sigue siendo una silueta escénica aproximada.
+- Intro más cercana a Plaza Independencia. Espera de fotografías y preparación de materiales antes de mostrar la escena. La opción de movimiento reducido también detiene la intro y el cambio de campo visual por velocidad.
+- Carrocerías agrupadas por material y geometría base reutilizada; ruedas y luces de freno conservan su animación.
+- Cámara de seguimiento sin acercamientos bruscos por postes estrechos; los edificios siguen limitando la cámara.
+
 ## Cambios en 0.2
 
 - Semáforos, luminarias y carteles comprobados contra todas las calles que cruzan una esquina; 135 semáforos en la escena inspeccionada, sin postes sobre las calzadas.
@@ -77,11 +88,24 @@ npm run check
 node scripts/qa.mjs
 node scripts/visual-qa.mjs
 node scripts/qa-taxi-drive.mjs
+npm run test:graphics
+node scripts/qa-flicker.mjs after
 ```
 
-Las pruebas de navegador usan el Chrome ya instalado, sin descargar otro navegador. Requieren el servidor local activo. Los ocho tests unitarios comprueban proyección, rutas dirigidas, conectividad de destinos, resolución de colisiones, frenado, dirección y despeje del mobiliario en cruces reales. La suite de navegador comprueba controles, pausa, mapa, iluminación, rendimiento configurable, persistencia de ajustes, éxito y fracaso de misiones, referencias y disposición táctil.
+Las pruebas de navegador usan el Chrome ya instalado, sin descargar otro navegador. Requieren el servidor local activo. Los diez tests unitarios comprueban proyección, rutas dirigidas, conectividad de destinos, resolución de colisiones, frenado, dirección y despeje del mobiliario en cruces reales, cobertura vial y ausencia de solapamientos de suelo por encima del redondeo geométrico submilimétrico. La suite de navegador comprueba controles, pausa, mapa, iluminación, rendimiento configurable, persistencia de ajustes, éxito y fracaso de misiones, referencias y disposición táctil.
 
-La suite verifica las transiciones de todas las misiones con un arnés local de teletransporte; eso **no es una partida manual completa**. Además se verificó la primera recogida de taxi con pulsaciones reales de teclado, sin teletransporte, con el auto sin daños. El arnés solo se habilita en localhost con `?qa=1`. No se activa en el sitio publicado. Las capturas y el informe quedan en `test-results/`, excluido del repositorio. La presencia nativa de WebMCP no está disponible en Chrome de prueba; su ausencia no impide jugar.
+La suite verifica las transiciones de todas las misiones con un arnés local de teletransporte; eso **no es una partida manual completa**. Además se verificó la primera recogida de taxi con pulsaciones reales de teclado, sin teletransporte. El arnés solo se habilita en localhost con `?qa=1`. No se activa en el sitio publicado. Las capturas y el informe quedan en `test-results/`, excluido del repositorio. La presencia nativa de WebMCP no está disponible en Chrome de prueba; su ausencia no impide jugar.
+
+La prueba de estabilidad mantiene inmóviles los actores y compara muestras de los mismos puntos de calzada mientras desplaza unos centímetros la cámara aérea original. La primera comparación pasó de 564 a 14 muestras con saltos grandes de color, sobre 1.328 puntos. También cuenta cambios normales de bordes y oclusiones: es un indicador de regresión, no una garantía de cero titileo en cualquier GPU. Las pruebas gráficas recorren las nueve combinaciones de calidad y horario.
+
+Para modificar la cartografía, regenerar las superficies después de actualizar `dist/data/osm.json`:
+
+```sh
+npm run build:ground
+npm test
+```
+
+La generación utiliza Clipper únicamente durante desarrollo. El jugador recibe `dist/data/ground.json` y no necesita esa dependencia.
 
 ## Estructura
 
@@ -91,6 +115,9 @@ La suite verifica las transiciones de todas las misiones con un arnés local de 
 - `dist/actors.js` y `dist/vehicle-detail.js`: vehículos y peatones.
 - `dist/landmarks.js`: proyección fotográfica de los edificios emblemáticos.
 - `dist/surfaces.js`: materiales de relleno y follaje.
+- `dist/ground.js` y `dist/data/ground.json`: superficies viales sin capas duplicadas.
+- `dist/render-stability.js`: sombras estables y oclusión ambiental.
+- `dist/mesh-batching.js`: agrupación de partes rígidas de los vehículos.
 - `dist/street-furniture.js`: colocación segura de postes en las esquinas.
 - `compose.yaml`, `Dockerfile`, `docker/nginx.conf`: ejecución local.
 - `dist/locations.js`: destinos derivados de OSM.

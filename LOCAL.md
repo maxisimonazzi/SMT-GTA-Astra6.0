@@ -25,11 +25,13 @@ Si preferís una imagen autónoma sin montar la carpeta `dist`, el `Dockerfile` 
 
 ## Rendimiento
 
-- **Media**: recomendada para empezar; sombras de 2048, reflejos de entorno y suavizado de bordes.
+- **Media**: recomendada para empezar; sombras de 2048, reflejos de entorno y suavizado de bordes con hasta cuatro muestras.
 - **Alta**: sombras de 4096 y oclusión ambiental. Consume bastante más GPU.
 - **Baja**: sin sombras ni posprocesado, menor resolución y menos tráfico.
 
-Podés limitar también la resolución a 720p o 1080p. Docker no acelera ni reemplaza la GPU del navegador. La configuración se guarda por dirección: los ajustes de localhost y los de Sites son independientes.
+Podés limitar también la resolución a 720p o 1080p. Docker no acelera ni reemplaza la GPU del navegador. Para detener el movimiento de la intro y la vibración al conducir, desactivar **Movimiento y vibración de cámara** en Ajustes. Se respeta también la preferencia de movimiento reducido del sistema al crear los ajustes por primera vez.
+
+La configuración se guarda por dirección: los ajustes de localhost y los de Sites son independientes.
 
 ## Sites y costos
 

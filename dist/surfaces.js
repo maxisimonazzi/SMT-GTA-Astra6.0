@@ -45,5 +45,5 @@ export function foliageMaterial(){
   const green=45+rng()*58;ctx.fillStyle=`rgb(${green*.80},${green},${green*.48})`;ctx.beginPath();ctx.ellipse(x,y,3+rng()*10,2+rng()*5,rng()*3.14,0,Math.PI*2);ctx.fill();
  }
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;
- return new THREE.MeshStandardMaterial({map:t,alphaTest:.45,side:THREE.DoubleSide,roughness:1,color:0xc7d3a9});
+ return new THREE.MeshStandardMaterial({map:t,alphaTest:.45,alphaToCoverage:true,forceSinglePass:true,side:THREE.DoubleSide,roughness:1,color:0xc7d3a9});
 }
