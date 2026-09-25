@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101b1d">
+  <meta name="description" content="Explorá el centro de San Miguel de Tucumán en un prototipo 3D de conducción, con cartografía de OpenStreetMap y cuatro misiones.">
+  <title>Tucumán Abierto — San Miguel de Tucumán</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23101b1d'/%3E%3Cpath d='M14 16h36v9H37v25H27V25H14z' fill='%23dcf56b'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./vendor/leaflet.css"><link rel="stylesheet" href="./style.css">
+  <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body>
+  <canvas id="world" aria-label="Mundo 3D de San Miguel de Tucumán"></canvas>
+  <div id="vignette" aria-hidden="true"></div>
+  <div id="loading" role="status"><div class="loading-mark">TA<span>.</span></div><p id="loading-text">Abriendo San Miguel de Tucumán…</p><div class="loading-bar"><i></i></div></div>
+  <section id="menu" class="hidden" aria-label="Menú principal">
+    <div class="menu-top"><a class="wordmark" href="#" aria-label="Tucumán Abierto">TA<span>.</span></a><span class="edition">UN MUNDO POR RECORRER <b>PROTOTIPO 0.1</b></span></div>
+    <div class="menu-content">
+      <div class="eyebrow"><span class="tiny-line"></span> SAN MIGUEL DE TUCUMÁN · ARGENTINA</div>
+      <h1>TUCUMÁN<br><span>ABIERTO</span><i>.</i></h1>
+      <p class="menu-description">El centro de la ciudad, al volante.<br>Elegí tu recorrido.</p>
+      <button id="play" class="primary wide"><span>EXPLORAR LA CIUDAD</span><span aria-hidden="true">↗</span></button>
+      <div class="menu-actions"><button id="missions-open" class="secondary"><span class="button-icon">◈</span> Misiones <small>04</small></button><button id="settings-open" class="secondary"><span class="button-icon">☷</span> Ajustes</button></div>
+      <div class="menu-links"><button id="help-open">Cómo jugar</button><span>·</span><button id="sources-open">La ciudad y sus fuentes</button></div>
+    </div>
+    <div class="location-caption"><span class="eyebrow">01 / CENTRO HISTÓRICO</span><strong>Plaza Independencia</strong><span>26°49′49″ S &nbsp; 65°12′15″ O</span></div>
+    <div class="menu-bottom"><span>CONDUCÍ · EXPLORÁ · COMPLETÁ MISIONES</span><span id="menu-time">18:40 / ATARDECER</span></div>
+  </section>
+  <main id="hud" class="hidden" aria-label="Información de la partida">
+    <div class="hud-top"><div class="district"><span class="eyebrow">SAN MIGUEL DE TUCUMÁN</span><strong id="street">Centro histórico</strong><span id="district-note">Exploración libre</span></div><div class="hud-actions"><button id="map-open" aria-label="Abrir mapa">Mapa <kbd>M</kbd></button><button id="pause-open" aria-label="Pausar">Pausa <kbd>Esc</kbd></button></div></div>
+    <section id="mission-hud" class="glass hidden" aria-live="polite"><div class="mission-header"><span id="mission-type" class="eyebrow"></span><span id="mission-timer"></span></div><h2 id="mission-title"></h2><p id="mission-step"></p><div class="mission-progress"><i id="mission-progress-bar"></i></div><div class="mission-meta"><span id="mission-count"></span><span id="mission-distance"></span></div></section>
+    <div id="toast" role="status"></div>
+    <div id="interaction" class="hidden"><kbd>E</kbd><span>Subir al auto</span></div>
+    <div class="map-hud"><div id="minimap" aria-label="Minimapa"></div><div class="map-footer"><span>↑ N</span><span id="map-scale">CENTRO</span><button id="minimap-expand" aria-label="Ampliar mapa">↗</button></div></div>
+    <div class="driving-hud"><div class="drive-status"><span id="gear">N</span><span id="camera-label">CÁMARA SEGUIMIENTO</span></div><div class="speed"><strong id="speed">0</strong><span>KM/H</span></div><div class="condition"><span>ESTADO</span><div><i id="health-bar"></i></div><span id="health">100%</span></div><div class="hud-key-row"><span><kbd>E</kbd> Bajar</span><span><kbd>C</kbd> Cámara</span><span><kbd>R</kbd> Reubicar</span></div></div>
+    <div class="bottom-hint"><span><kbd>W A S D</kbd> Conducir</span><span><kbd>ESPACIO</kbd> Freno de mano</span><span id="fps">— FPS</span></div>
+    <div id="touch" aria-label="Controles táctiles"><div><button data-key="KeyA" aria-label="Girar izquierda">◀</button><button data-key="KeyD" aria-label="Girar derecha">▶</button></div><div><button data-key="Space" aria-label="Freno de mano">FRENO</button><button data-key="KeyS" aria-label="Frenar o retroceder">▼</button><button data-key="KeyW" aria-label="Acelerar">▲</button><button id="touch-enter" aria-label="Subir o bajar">E</button></div></div>
+  </main>
+  <dialog id="panel"><div class="panel-top"><div><span class="eyebrow" id="panel-kicker">TUCUMÁN ABIERTO</span><h2 id="panel-title"></h2></div><button id="panel-close" class="close-button" aria-label="Cerrar">×</button></div><div id="panel-body"></div></dialog>
+  <div id="webgl-error" class="hidden"><h1>No pudimos iniciar el mundo 3D.</h1><p>Este juego necesita WebGL 2. Activá la aceleración gráfica de tu navegador o probá con una versión actualizada de Chrome, Edge o Firefox.</p><button onclick="location.reload()">Reintentar</button><details><summary>Detalle</summary><pre id="error-detail"></pre></details></div>
+  <script src="./vendor/leaflet.js"></script><script type="module" src="./main.js"></script>
+</body></html>
