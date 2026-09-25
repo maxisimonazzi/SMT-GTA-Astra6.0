@@ -1,1 +1,14 @@
-{"name":"tucuman-abierto","version":"0.1.0","private":true,"type":"module","scripts":{"start":"node scripts/serve.mjs","test":"node --test tests/*.test.mjs","check":"node scripts/check.mjs"},"devDependencies":{"@playwright/test":"^1.63.0"}}
+{
+  "name": "tucuman-abierto",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "check": "node scripts/check.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0"
+  }
+}

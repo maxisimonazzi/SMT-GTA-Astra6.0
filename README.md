@@ -1,10 +1,18 @@
 # Tucumán Abierto
 
-Prototipo de juego de conducción y exploración 3D en el navegador. Un sector aproximado de 4 km² del centro de San Miguel de Tucumán, con cartografía real de OpenStreetMap y arquitectura estilizada.
+Prototipo de juego de conducción y exploración 3D en el navegador. Un sector aproximado de 4 km² del centro de San Miguel de Tucumán, con cartografía real de OpenStreetMap y arquitectura estilizada. Iteración **0.2**, con fachadas fotográficas y ejecución local mediante Docker Desktop.
 
 ## Jugar
 
-La versión publicada se abre en el navegador sin instalar el proyecto. Para desarrollo local se necesita Node.js 22 o posterior:
+La versión de Sites está en https://tucuman-abierto.tc-ia1.chatgpt.site (acceso privado). Con Docker Desktop ya instalado:
+
+```powershell
+docker compose up -d --build
+```
+
+Ejecutar desde esta carpeta (`game`) y abrir **http://localhost:4173**. No hace falta instalar Node para jugar con Docker. Ver [guía local, rendimiento y costos](LOCAL.md).
+
+Como alternativa para desarrollo, con Node.js 22 o posterior:
 
 ```sh
 npm start
@@ -40,11 +48,20 @@ Día, atardecer y noche; calidad baja/media/alta; resolución automática o lím
 
 La fuente tiene 524 vías, 387 edificios y 129 edificios con altura o cantidad de pisos. Se usan la traza, nombres, huellas y sentidos disponibles. Las alturas calculadas a partir de pisos usan 3,15 m por piso, una aproximación. El mundo rellena zonas sin edificios cartografiados con volúmenes procedurales reproducibles.
 
-Casa de Gobierno, Catedral, Casa Histórica, San Francisco y Plaza Independencia tienen modelos simplificados basados en fotografías. Las fotografías reales y sus licencias se pueden consultar dentro del juego. No se verificaron las alturas de esos hitos ni las fachadas de cada cuadra. Ver [créditos](dist/CREDITS.md).
+Casa de Gobierno, Catedral, Casa Histórica y San Francisco incorporan paneles fotográficos rectificados mediante coordenadas UV sobre geometría simple. Hay secciones repetidas, simetrías y laterales aproximados para cubrir sectores ocultos en las fotos. Las fotografías conservan sombras de la toma original: no son materiales PBR ni fotogrametría. San Francisco usa la fachada ocre fotografiada por José Porras en 2007, anterior a la restauración celeste. Plaza Independencia y su monumento conservan geometría simplificada. Las fotografías reales y sus licencias se pueden consultar dentro del juego. No se verificaron las alturas de esos hitos ni las fachadas de cada cuadra. Ver [créditos](dist/CREDITS.md).
+
+## Cambios en 0.2
+
+- Semáforos, luminarias y carteles comprobados contra todas las calles que cruzan una esquina; 135 semáforos en la escena inspeccionada, sin postes sobre las calzadas.
+- Paneles de fotografías reales para cuatro edificios emblemáticos, ajustados a los frentes OSM. Los originales y las licencias están incluidos.
+- Materiales genéricos con más resolución, cornisas y zócalos; follaje con transparencia, carrocería con pasos de rueda y reflejos.
+- Sombras más definidas y oclusión ambiental en calidad alta; baja conserva una ruta de renderizado más liviana.
+- Tránsito concentrado en parte alrededor del centro y frenado antes de la senda en intersecciones con semáforos visibles.
+- Docker Compose con Nginx oficial, comprobación de salud y puerto local 4173.
 
 ## Pendiente para una próxima iteración
 
-- Relevar fachadas y alturas edificio por edificio; reducir el relleno procedural del centro.
+- Relevar fachadas y alturas edificio por edificio; reducir el relleno procedural del centro. Conseguir fotografías actuales sin oclusiones y materiales de iluminación neutra, especialmente para San Francisco.
 - Modelos más detallados de vehículos, personas, iglesias y monumentos; mejorar animaciones y comportamiento peatonal.
 - Física más completa entre vehículos y mobiliario, daños visuales, conducción con pendientes y suspensión física.
 - Mejorar colas y giros del tráfico, autobuses con recorridos locales y ubicación relevada de semáforos.
@@ -58,18 +75,24 @@ npm ci
 npm test
 npm run check
 node scripts/qa.mjs
+node scripts/visual-qa.mjs
+node scripts/qa-taxi-drive.mjs
 ```
 
-Las pruebas de navegador usan el Chrome ya instalado, sin descargar otro navegador. Requieren el servidor local activo. Los seis tests unitarios comprueban proyección, rutas dirigidas, conectividad de destinos, resolución de colisiones, frenado y dirección. La suite de navegador comprueba controles, pausa, mapa, iluminación, rendimiento configurable, persistencia de ajustes, éxito y fracaso de misiones, referencias y disposición táctil.
+Las pruebas de navegador usan el Chrome ya instalado, sin descargar otro navegador. Requieren el servidor local activo. Los ocho tests unitarios comprueban proyección, rutas dirigidas, conectividad de destinos, resolución de colisiones, frenado, dirección y despeje del mobiliario en cruces reales. La suite de navegador comprueba controles, pausa, mapa, iluminación, rendimiento configurable, persistencia de ajustes, éxito y fracaso de misiones, referencias y disposición táctil.
 
-La suite verifica las transiciones de todas las misiones con un arnés local de teletransporte; eso **no es una partida manual completa**. El arnés solo se habilita en localhost con `?qa=1`. No se activa en el sitio publicado. Las capturas y el informe quedan en `test-results/`, excluido del repositorio. La presencia nativa de WebMCP no está disponible en Chrome de prueba; su ausencia no impide jugar.
+La suite verifica las transiciones de todas las misiones con un arnés local de teletransporte; eso **no es una partida manual completa**. Además se verificó la primera recogida de taxi con pulsaciones reales de teclado, sin teletransporte, con el auto sin daños. El arnés solo se habilita en localhost con `?qa=1`. No se activa en el sitio publicado. Las capturas y el informe quedan en `test-results/`, excluido del repositorio. La presencia nativa de WebMCP no está disponible en Chrome de prueba; su ausencia no impide jugar.
 
 ## Estructura
 
 - `dist/`: sitio estático completo y autónomo.
 - `dist/core.js`: geografía, rutas, colisiones y movimiento.
 - `dist/city.js`: entorno 3D, hitos y geometría urbana.
-- `dist/actors.js`: vehículos y peatones.
+- `dist/actors.js` y `dist/vehicle-detail.js`: vehículos y peatones.
+- `dist/landmarks.js`: proyección fotográfica de los edificios emblemáticos.
+- `dist/surfaces.js`: materiales de relleno y follaje.
+- `dist/street-furniture.js`: colocación segura de postes en las esquinas.
+- `compose.yaml`, `Dockerfile`, `docker/nginx.conf`: ejecución local.
 - `dist/locations.js`: destinos derivados de OSM.
 - `dist/main.js`: juego, misiones, audio, mapas e interfaz.
 - `scripts/`: servidor, preparación de datos y pruebas.
