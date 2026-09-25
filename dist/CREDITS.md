@@ -29,6 +29,7 @@ Las fotografías se usan como referencia arquitectónica y se exhiben en el apar
 - [Casa de Gobierno](https://www.tucumanturismo.gob.ar/articulos/articulo/506/casa-de-gobierno), 25 de Mayo 90.
 - [Casa Histórica](https://www.tucumanturismo.gob.ar/articulos/articulo/741/museo-casa-historica-de-la-independencia), Congreso 141.
 - [Plaza Independencia](https://www.tucumanturismo.gob.ar/articulos/articulo/551/plaza-independencia).
+- [Iglesia y Convento de San Francisco](https://www.tucumanturismo.gob.ar/articulos/articulo/687/iglesia-y-convento-de-san-francisco). Las fotografías oficiales de 2025 se consultaron para comprobar el campanario central y los colores celeste, crema y salmón; no se redistribuyen.
 
 ## Software
 

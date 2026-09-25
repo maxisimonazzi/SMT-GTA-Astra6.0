@@ -40,7 +40,7 @@ Día, atardecer y noche; calidad baja/media/alta; resolución automática o lím
 
 La fuente tiene 524 vías, 387 edificios y 129 edificios con altura o cantidad de pisos. Se usan la traza, nombres, huellas y sentidos disponibles. Las alturas calculadas a partir de pisos usan 3,15 m por piso, una aproximación. El mundo rellena zonas sin edificios cartografiados con volúmenes procedurales reproducibles.
 
-Casa de Gobierno, Catedral, Casa Histórica y Plaza Independencia tienen modelos simplificados basados en fotografías. Las fotografías reales y sus licencias se pueden consultar dentro del juego. No se verificaron las alturas de esos hitos ni las fachadas de cada cuadra. Ver [créditos](dist/CREDITS.md).
+Casa de Gobierno, Catedral, Casa Histórica, San Francisco y Plaza Independencia tienen modelos simplificados basados en fotografías. Las fotografías reales y sus licencias se pueden consultar dentro del juego. No se verificaron las alturas de esos hitos ni las fachadas de cada cuadra. Ver [créditos](dist/CREDITS.md).
 
 ## Pendiente para una próxima iteración
 
