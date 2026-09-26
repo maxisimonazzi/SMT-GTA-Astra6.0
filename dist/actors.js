@@ -21,10 +21,4 @@ export function makeCar(color=0xe9e5d3,taxi=false,bus=false){
  batchRigidBody(body);car.userData={body,wheels,tailMat,length,width};return car;
 }
 export function animateCar(mesh,state,dt){mesh.position.set(state.x,state.y||.02,state.z);mesh.rotation.y=state.heading;const {body,wheels,tailMat}=mesh.userData;body.rotation.z=THREE.MathUtils.lerp(body.rotation.z,-state.steer*state.speed*.007,Math.min(1,dt*5));body.rotation.x=THREE.MathUtils.lerp(body.rotation.x,state.braking?.035:Math.abs(state.speed)>.1?-.009:0,Math.min(1,dt*4));for(const w of wheels){w.pivot.rotation.y=w.front?state.steer:0;w.w.rotation.x+=state.speed*dt/.36;w.disk.rotation.x=w.w.rotation.x;}tailMat.emissiveIntensity=state.braking?2.5:.35;}
-export function makePerson(seed=0){
- const group=new THREE.Group(),colors=[0x4f7585,0xe1cab0,0xb14836,0x58745b,0xd8d8cb,0x53668e,0xcba450],shirt=mat(colors[seed%colors.length]),pants=mat([0x27383f,0x484747,0x2b3d58][seed%3]),skin=mat([0xc89470,0xdfb58e,0x9a684e,0xbd8963][seed%4]);
- box(group,shirt,0,1.14,0,.43,.55,.26);box(group,skin,0,1.64,0,.26,.29,.26);box(group,mat(0x2a2523),0,1.79,-.015,.28,.10,.27);
- const limbs=[];for(const s of [-1,1]){const leg=new THREE.Group();leg.position.set(s*.12,.87,0);group.add(leg);box(leg,pants,0,-.37,0,.16,.73,.19);box(leg,tire,0,-.73,.035,.18,.12,.31);const arm=new THREE.Group();arm.position.set(s*.28,1.4,0);group.add(arm);box(arm,shirt,0,-.16,0,.15,.34,.19);box(arm,skin,0,-.43,0,.12,.24,.14);limbs.push(leg,arm);}
- group.userData={limbs,seed};return group;
-}
-export function animatePerson(mesh,t,speed,heading){mesh.rotation.y=heading;const swing=Math.sin(t*8+mesh.userData.seed)*Math.min(.65,speed*.37);mesh.userData.limbs.forEach((l,i)=>l.rotation.x=swing*(i<2?1:-1)*(i%2?-1:1));}
+export {makePerson,animatePerson} from './people.js';

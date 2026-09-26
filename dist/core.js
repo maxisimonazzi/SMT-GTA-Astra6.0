@@ -17,7 +17,7 @@ export class SpatialHash{
  constructor(size=32){this.size=size;this.cells=new Map();}
  key(x,z){return`${Math.floor(x/this.size)},${Math.floor(z/this.size)}`;}
  insert(item,points){const minX=Math.floor(Math.min(...points.map(p=>p.x))/this.size),maxX=Math.floor(Math.max(...points.map(p=>p.x))/this.size),minZ=Math.floor(Math.min(...points.map(p=>p.z))/this.size),maxZ=Math.floor(Math.max(...points.map(p=>p.z))/this.size);for(let x=minX;x<=maxX;x++)for(let z=minZ;z<=maxZ;z++){const k=`${x},${z}`;if(!this.cells.has(k))this.cells.set(k,[]);this.cells.get(k).push(item);}}
- near(p,r=8){const found=new Set();for(let x=Math.floor((p.x-r)/this.size);x<=Math.floor((p.x+r)/this.size);x++)for(let z=Math.floor((p.z-r)/this.size);z<=Math.floor((p.z+r)/this.size);z++)for(const item of this.cells.get(`${x},${z}`)||[])found.add(item);return [...found];}
+ near(p,r=8){const found=new Set();for(let x=Math.floor((p.x-r)/this.size);x<=Math.floor((p.x+r)/this.size);x++)for(let z=Math.floor((p.z-r)/this.size);z<=Math.floor((p.z+r)/this.size);z++)for(const item of this.cells.get(`${x},${z}`)||[])found.add(item);return [...found].filter(item=>item.active!==false);}
 }
 const DRIVABLE=new Set(['primary','secondary','tertiary','residential','living_street','unclassified','primary_link','secondary_link','tertiary_link']);
 export function buildMap(data){
@@ -26,7 +26,8 @@ export function buildMap(data){
   if(tags.highway&&!tags.tunnel&&tags.layer!=='-1'&&tags.highway!=='steps'){
    const drive=DRIVABLE.has(tags.highway)||(tags.highway==='service'&&tags.access!=='private'&&!tags.service);
    if(!drive&&!['pedestrian','footway','path'].includes(tags.highway))continue;
-   const width=Number.parseFloat(tags.width)||(tags.highway==='pedestrian'?9:!drive?2.2:tags.highway==='primary'?17:tags.highway==='secondary'?11:tags.highway==='living_street'?8:tags.oneway==='yes'?9:11);
+   const parkWidth=({112531375:4.2,112531354:3.5,112531376:5.0,112531381:5.0,112531382:5.0,112531384:5.0,112531360:4.0,112531366:4.0})[e.id];
+   const width=Number.parseFloat(tags.width)||parkWidth||(tags.highway==='pedestrian'?9:!drive?2.2:tags.highway==='primary'?17:tags.highway==='secondary'?11:tags.highway==='living_street'?8:tags.oneway==='yes'?9:11);
    const road={id:e.id,tags,points,width,drive,oneway:tags.oneway==='yes'||tags.oneway==='-1',name:tags.name||'Calle sin nombre en OSM'};roads.push(road);
    for(let i=0;i<points.length-1;i++){
     const a=points[i],b=points[i+1],len=distance(a,b);if(len<.3)continue;
@@ -40,7 +41,7 @@ export function buildMap(data){
  }
  const drivable=segments.filter(s=>s.road.drive),roadHash=new SpatialHash(40);for(const s of segments)roadHash.insert(s,[{x:Math.min(s.a.x,s.b.x)-25,z:Math.min(s.a.z,s.b.z)-25},{x:Math.max(s.a.x,s.b.x)+25,z:Math.max(s.a.z,s.b.z)+25}]);
  const nearRoad=(p,onlyDrive=true)=>{let best=null;for(const s of roadHash.near(p,30)){if(onlyDrive&&!s.road.drive)continue;const q=nearestOnSegment(p,s.a,s.b);if(!best||q.distance<best.distance)best={...q,seg:s};}if(!best)for(const s of onlyDrive?drivable:segments){const q=nearestOnSegment(p,s.a,s.b);if(!best||q.distance<best.distance)best={...q,seg:s};}return best;};
- return{roads,segments,drivable,graph,parks,buildings,signals,roadHash,nearRoad,bounds:{minX:-1010,maxX:1010,minZ:-975,maxZ:990}};
+ return{roads,segments,drivable,graph,parks,buildings,signals,roadHash,nearRoad,bounds:{minX:-1010,maxX:1010,minZ:-1065,maxZ:1100}};
 }
 export function routeBetween(map,start,goal){
  const sq=map.nearRoad(start),gq=map.nearRoad(goal);if(!sq||!gq)return[];
@@ -53,11 +54,14 @@ export function routeBetween(map,start,goal){
 }
 export function collisionResolve(p,r,index){let count=0;for(let pass=0;pass<3;pass++){let changed=false;for(const collider of index.near(p,r+4)){const hit=circlePolygon(p,r,collider.points);if(hit){p.x+=hit.nx*(hit.depth+.01);p.z+=hit.nz*(hit.depth+.01);count++;changed=true;}}if(!changed)break;}return count;}
 export function stepVehicle(car,input,dt,surface=1){
- const throttle=Number(!!input.forward)-Number(!!input.back);const oldSpeed=car.speed;
+ car.reboundTime=Math.max(0,(car.reboundTime||0)-dt);
+ const throttle=car.reboundTime>0?0:Number(!!input.forward)-Number(!!input.back);const oldSpeed=car.speed;
  if(throttle>0)car.speed+= (car.speed<0?19:10.5*(1-Math.max(0,car.speed)/47))*dt;
  if(throttle<0)car.speed-= (car.speed>0?23:7)*dt;
  const drag=input.handbrake?13:throttle===0?2.8:0.35;car.speed=Math.sign(car.speed)*Math.max(0,Math.abs(car.speed)-drag*dt);
- car.speed=clamp(car.speed,-10,46*surface);const steerTarget=(Number(!!input.left)-Number(!!input.right))*.51;car.steer=lerp(car.steer,steerTarget,1-Math.exp(-7*dt));
+ if(car.speed>46*surface)car.speed=Math.max(46*surface,car.speed-(1-surface)*10*dt);
+ car.speed=clamp(car.speed,car.reboundTime>0?-26:-10,46);const steerTarget=(Number(!!input.left)-Number(!!input.right))*.51;car.steer=lerp(car.steer,steerTarget,1-Math.exp(-7*dt));
  const speedFactor=1/(1+Math.abs(car.speed)*.045);car.heading+=Math.tan(car.steer)*car.speed/3.4*speedFactor*dt*(input.handbrake?1.35:1);
- car.x+=Math.sin(car.heading)*car.speed*dt;car.z+=Math.cos(car.heading)*car.speed*dt;car.braking=(oldSpeed>1&&throttle<0)||input.handbrake;return car;
+ car.impactVX=(car.impactVX||0)*Math.exp(-3.8*dt);car.impactVZ=(car.impactVZ||0)*Math.exp(-3.8*dt);
+ car.x+=(Math.sin(car.heading)*car.speed+car.impactVX)*dt;car.z+=(Math.cos(car.heading)*car.speed+car.impactVZ)*dt;car.braking=(oldSpeed>1&&throttle<0)||input.handbrake;return car;
 }
