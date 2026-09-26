@@ -2,13 +2,15 @@ import * as THREE from 'three';
 
 // Collapse the rigid parts of a vehicle by material. Wheels remain separate so
 // steering and rotation are still animated, and brake-light materials stay live.
-export function batchRigidBody(group) {
+export function batchRigidBody(group,recursive=false) {
   const groups = new Map();
-  for (const mesh of group.children) {
+  const meshes=[];let inverse;
+  if(recursive){group.updateMatrixWorld(true);inverse=group.matrixWorld.clone().invert();group.traverse(o=>{if(o.isMesh)meshes.push(o);});}else meshes.push(...group.children);
+  for (const mesh of meshes) {
     if (!mesh.isMesh || Array.isArray(mesh.material)) continue;
     mesh.updateMatrix();
     const geometry = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
-    geometry.applyMatrix4(mesh.matrix);
+    geometry.applyMatrix4(recursive?inverse.clone().multiply(mesh.matrixWorld):mesh.matrix);
     if (!groups.has(mesh.material)) groups.set(mesh.material, []);
     groups.get(mesh.material).push({mesh, geometry});
   }
@@ -28,7 +30,8 @@ export function batchRigidBody(group) {
     const merged = new THREE.Mesh(geometry, material);
     merged.castShadow = entries.some(e => e.mesh.castShadow);
     merged.receiveShadow = true;
-    for (const {mesh, geometry: part} of entries) { group.remove(mesh); part.dispose(); }
+    merged.userData.photoPanel=entries.every(e=>e.mesh.userData.photoPanel);
+    for (const {mesh, geometry: part} of entries) { mesh.removeFromParent(); part.dispose(); }
     group.add(merged);
   }
 }

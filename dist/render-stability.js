@@ -38,11 +38,15 @@ export class StableSSAOPass extends SSAOPass {
   }
   _renderOverride(...args) {
     const saved = (this.excluded || []).map(object => [object, object.visible]);
+    const renderer=args[0],shadows=renderer.shadowMap.autoUpdate,world=this.scene.matrixWorldAutoUpdate;
+    // RenderPass already updated world transforms and the shadow map this frame.
+    renderer.shadowMap.autoUpdate=false;this.scene.matrixWorldAutoUpdate=false;
     try {
       for (const [object] of saved) object.visible = false;
       super._renderOverride(...args);
     } finally {
       for (const [object, visible] of saved) object.visible = visible;
+      renderer.shadowMap.autoUpdate=shadows;this.scene.matrixWorldAutoUpdate=world;
     }
   }
 }

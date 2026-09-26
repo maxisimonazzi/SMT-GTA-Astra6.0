@@ -1,13 +1,14 @@
 import {chromium} from '@playwright/test';
 import fs from 'node:fs/promises';
 
-const label = process.argv[2] || 'after';
+const label = process.argv[2] || 'after', quality=process.argv[3]||'medium';
 await fs.mkdir('test-results', {recursive: true});
 const browser = await chromium.launch({channel: 'chrome', headless: true});
 const page = await browser.newPage({viewport: {width: 1280, height: 800}}), errors = [];
 page.on('pageerror', e => errors.push(e.message));
 page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
 try {
+  await page.addInitScript(quality=>localStorage.setItem('tucuman-settings',JSON.stringify({quality,time:'sunset',traffic:1,motion:false})),quality);
   await page.goto('http://127.0.0.1:4173/?qa=1');
   await page.waitForFunction(() => window.__qa, {timeout: 60000});
   await page.waitForTimeout(1800);
