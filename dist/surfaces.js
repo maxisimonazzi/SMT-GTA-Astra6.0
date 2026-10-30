@@ -12,8 +12,22 @@ export function surfaceTexture(kind,index=0){
   ctx.fillStyle='#9d9d92';ctx.fillRect(0,0,1024,1024);
   for(let y=0;y<1024;y+=64)for(let x=0;x<1024;x+=64){const n=155+rng()*30;ctx.fillStyle=`rgb(${n},${n},${n-9})`;ctx.fillRect(x+1,y+1,62,62);ctx.fillStyle='#fff1';ctx.fillRect(x+2,y+2,60,2);}
   for(let i=0;i<40000;i++){ctx.fillStyle=rng()>.5?'#ffffff0c':'#1521260b';ctx.fillRect(rng()*1024,rng()*1024,2,2);}
+ }else if(['porphyry','granite','redtile'].includes(kind)){
+  // Eight metres per repeat; restrained joints remain stable at a distance.
+  const granite=kind==='granite',red=kind==='redtile',unit=granite?64:red?48:32;
+  ctx.fillStyle=granite?'#94948a':red?'#746457':'#4b4e4b';ctx.fillRect(0,0,1024,1024);
+  for(let row=0,y=0;y<1024;y+=unit,row++)for(let x=-unit;x<1024;x+=unit){
+   const n=(rng()-.5)*(granite?18:32),base=granite?[180,177,164]:red?[142,95,76]:[106,108,105];
+   ctx.fillStyle=`rgb(${base[0]+n},${base[1]+n},${base[2]+n})`;
+   ctx.fillRect(x+(row%2&&!granite?unit/2:0)+1,y+1,unit-2,unit-2);
+  }
+  for(let i=0;i<45000;i++){ctx.fillStyle=rng()>.5?'#ffffff12':'#221f1b12';ctx.fillRect(rng()*1024,rng()*1024,1+rng()*2,1+rng()*2);}
+ }else if(kind==='grass'){
+  ctx.fillStyle='#879269';ctx.fillRect(0,0,1024,1024);
+  for(let i=0;i<850;i++){const x=rng()*1024,y=rng()*1024,r=8+rng()*60;ctx.fillStyle=rng()>.45?'#5265450c':'#c5ba850c';ctx.beginPath();ctx.ellipse(x,y,r,r*.65,0,0,Math.PI*2);ctx.fill();}
+  for(let i=0;i<70000;i++){ctx.fillStyle=rng()>.5?'#d3cc9825':'#3f553522';ctx.fillRect(rng()*1024,rng()*1024,1+rng()*2,2+rng()*4);}
  }else{
-  const palettes=['#c5c3b8','#b5ada2','#d1c8b3','#bebfba','#bca797','#c4c6c1','#c5b9a5','#a8b0b2'];
+  const palettes=['#d1c3a9','#a9aaa5','#c7a88f','#aebfbe','#b5b087','#d1d0c8','#b49c88','#93a6ac'];
   ctx.fillStyle=kind==='emission'?'#000':palettes[index%palettes.length];ctx.fillRect(0,0,1024,1024);
   if(kind!=='emission'){
    for(let i=0;i<80000;i++){ctx.fillStyle=rng()>.5?'#ffffff10':'#35352f0c';ctx.fillRect(rng()*1024,rng()*1024,1+rng()*3,1+rng()*2);}

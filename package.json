@@ -1,6 +1,6 @@
 {
   "name": "tucuman-abierto",
-  "version": "0.3.0",
+  "version": "0.8.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,7 +8,16 @@
     "test": "node --test tests/*.test.mjs",
     "check": "node scripts/check.mjs",
     "build:ground": "node scripts/build-ground.mjs",
-    "test:graphics": "node scripts/qa-graphics.mjs"
+    "test:graphics": "node scripts/qa-graphics.mjs",
+    "build:infill": "node scripts/build-infill.mjs",
+    "test:controls": "node scripts/qa-walking-trees.mjs",
+    "test:city": "node scripts/qa-city-v5.mjs",
+    "test:regressions": "node scripts/qa-city-regressions.mjs",
+    "test:performance": "node scripts/qa-performance.mjs",
+    "test:city-detail": "node scripts/qa-city-v6.mjs",
+    "test:facades": "node scripts/qa-facades-v7.mjs",
+    "test:map-close": "node scripts/qa-map-close.mjs",
+    "test:parks": "node scripts/qa-parks-v8.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",

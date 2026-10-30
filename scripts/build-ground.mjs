@@ -1,14 +1,12 @@
 import fs from 'node:fs/promises';
 import {createHash} from 'node:crypto';
+import {pathToFileURL} from 'node:url';
 import clipping from './geometry.mjs';
-import {buildMap, polygonCenter, distance} from '../dist/core.js';
+import {buildMap, polygonCenter, distance, project} from '../dist/core.js';
+import {getParkLayout} from '../dist/park-layouts.js';
 
 // Bake the OSM road network into disjoint surfaces. No overlapping road strips
 // remain in the browser, and this geometry library is only a development tool.
-const source = await fs.readFile('dist/data/osm.json', 'utf8');
-const map = buildMap(JSON.parse(source));
-const inside = p => p.x > map.bounds.minX - 150 && p.x < map.bounds.maxX + 150 && p.z > map.bounds.minZ - 150 && p.z < map.bounds.maxZ + 150;
-const groups = {road: [], paving: [], curb: [], grass: [], white: [], yellow: []};
 const round = n => Math.round(n * 10000) / 10000;
 function circle(p, r, count = 16) {
   return [Array.from({length: count}, (_, i) => [round(p.x + Math.cos(i * Math.PI * 2 / count) * r), round(p.z + Math.sin(i * Math.PI * 2 / count) * r)])];
@@ -17,6 +15,36 @@ function strip(a, b, width) {
   const len = distance(a, b), nx = (b.z - a.z) / len * width / 2, nz = -(b.x - a.x) / len * width / 2;
   return [[[a.x + nx, a.z + nz], [b.x + nx, b.z + nz], [b.x - nx, b.z - nz], [a.x - nx, a.z - nz]].map(p => p.map(round))];
 }
+function pathShape(path){
+  const polys=[];
+  for(let i=1;i<path.points.length;i++)if(distance(path.points[i-1],path.points[i])>.001)polys.push(strip(path.points[i-1],path.points[i],path.width));
+  for(const p of path.points)polys.push(circle(p,path.width/2));
+  return clipping.union(...polys);
+}
+// Border inlays belong to an edge, not to the entire length of a road stripe.
+// Trim them at every crossing/forecourt before material precedence is applied.
+// This pure step is also exercised without rewriting generated ground data.
+export function bakeParkSurfaces(layout){
+  const clip=[layout.clip.map(p=>[round(p.x),round(p.z)])],surfaces={porphyry:[],granite:[],redtile:[]};
+  const bodies=layout.paths.filter(p=>p.role!=='guard').map(p=>({id:p.id,material:p.material,polys:pathShape(p)}));
+  const courts=layout.areas.map(a=>({id:a.id,material:a.material,polys:[[a.points.map(p=>[round(p.x),round(p.z)])]]}));
+  for(const feature of [...bodies,...courts])surfaces[feature.material].push(...feature.polys);
+  for(const guard of layout.paths.filter(p=>p.role==='guard')){
+    let shape=pathShape(guard);
+    if(!guard.inlay){
+      const blockers=[...bodies,...courts].filter(f=>f.id!==guard.boundaryOf).flatMap(f=>f.polys);
+      if(blockers.length)shape=clipping.difference(shape,clipping.union(...blockers));
+    }
+    surfaces[guard.material].push(...shape);
+  }
+  return Object.fromEntries(Object.entries(surfaces).map(([material,polys])=>[material,polys.length?clipping.intersection(clipping.union(...polys),clip):[]]));
+}
+
+export async function buildGround(){
+const source = await fs.readFile('dist/data/osm.json', 'utf8');
+const data=JSON.parse(source), map = buildMap(data);
+const inside = p => p.x > map.bounds.minX - 150 && p.x < map.bounds.maxX + 150 && p.z > map.bounds.minZ - 150 && p.z < map.bounds.maxZ + 150;
+const groups = {road: [], paving: [], curb: [], grass: [], porphyry: [], granite: [], redtile: [], white: [], yellow: []};
 const caps = new Map();
 function stroke(name, a, b, width) {
   groups[name].push(strip(a, b, width));
@@ -52,20 +80,19 @@ for (const park of map.parks) {
   const c = polygonCenter(park.points);
   if (!inside(c)) continue;
   groups.grass.push([park.points.map(p => [round(p.x), round(p.z)])]);
-  if (park.tags.name !== 'Plaza Independencia') continue;
-  for (let i = 0; i < park.points.length - 1; i++) {
-    const a = park.points[i], b = park.points[i + 1];
-    stroke('paving', c, {x: (a.x + b.x) / 2, z: (a.z + b.z) / 2}, 5.5);
-  }
-  groups.paving.push(circle(c, 15, 48));
+  const layout=getParkLayout(map,park);
+  if(!layout)continue;
+  for(const [material,polys]of Object.entries(bakeParkSurfaces(layout)))groups[material].push(...polys);
 }
+// Shared plaza layouts replace the old independent centre/amphitheatre patches.
+for(const e of data.elements.filter(e=>e.tags?.amenity==='fountain'&&e.geometry))groups.paving.push([e.geometry.map(project).map(p=>[p.x,p.z])]);
 for (const {name, p, r} of caps.values()) groups[name].push(circle(p, r));
 const union = polys => polys.length ? clipping.union(...polys) : [];
 
 const boxes = Object.fromEntries(Object.entries(groups).map(([name, polys]) => [name, polys.map(polygon => {
   const p = polygon[0]; return {polygon, minX: Math.min(...p.map(p => p[0])), maxX: Math.max(...p.map(p => p[0])), minZ: Math.min(...p.map(p => p[1])), maxZ: Math.max(...p.map(p => p[1]))};
 })]));
-const y = {road: .065, paving: .14, curb: .14, grass: .045, white: .077, yellow: .077};
+const y = {road: .065, paving: .14, curb: .14, grass: .045, porphyry: .14, granite: .14, redtile: .14, white: .077, yellow: .077};
 const tiles = [];
 for (let x = -1250; x < 1250; x += 250) for (let z = -1250; z < 1250; z += 250) {
   const tile = [[[x, z], [x + 250, z], [x + 250, z + 250], [x, z + 250]]];
@@ -76,9 +103,12 @@ for (let x = -1250; x < 1250; x += 250) for (let z = -1250; z < 1250; z += 250) 
   }
   const ground = {
     road: united.road,
-    paving: clipping.difference(united.paving, united.road),
-    curb: clipping.difference(united.curb, united.paving, united.road),
-    grass: clipping.difference(united.grass, united.road, united.paving, united.curb),
+    granite: clipping.difference(united.granite, united.road),
+    redtile: clipping.difference(united.redtile, united.granite, united.road),
+    porphyry: clipping.difference(united.porphyry, united.granite, united.redtile, united.road),
+    paving: clipping.difference(united.paving, united.road, united.granite, united.redtile, united.porphyry),
+    curb: clipping.difference(united.curb, united.paving, united.road, united.granite, united.redtile, united.porphyry),
+    grass: clipping.difference(united.grass, united.road, united.paving, united.curb, united.granite, united.redtile, united.porphyry),
     white: clipping.intersection(united.white, united.road),
     yellow: clipping.difference(clipping.intersection(united.yellow, united.road), united.white)
   };
@@ -89,3 +119,6 @@ for (let x = -1250; x < 1250; x += 250) for (let z = -1250; z < 1250; z += 250) 
 const result = {format: 1, sourceHash: createHash('sha256').update(source).digest('hex'), tiles};
 await fs.writeFile('dist/data/ground.json', JSON.stringify(result));
 console.log(`Baked ${tiles.length} ground tiles from ${map.segments.length} OSM segments.`);
+}
+
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)await buildGround();
