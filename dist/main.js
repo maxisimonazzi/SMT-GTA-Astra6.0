@@ -9,6 +9,7 @@ import {RoomEnvironment} from './vendor/addons/environments/RoomEnvironment.js';
 import {buildMap,project,unproject,polygonCenter,nearestOnSegment,distance,clamp,lerp,angleDiff,randomSeed,routeBetween,stepVehicle,collisionResolve,circlePolygon} from './core.js';
 import {City} from './city.js';
 import {stepWalker,vehicleFootprint} from './walking.js';
+import {vehicleContact,resolveVehicleContact} from './vehicle-collisions.js';
 import {makeSky} from './sky.js';
 import {waitForLandmarkTextures} from './landmarks.js';
 import {makeLocations} from './locations.js';
@@ -139,7 +140,7 @@ function updatePlayer(dt){collisionCooldown=Math.max(0,collisionCooldown-dt);if(
   if((lampHit.bounced||lampHit.broken)&&lampHit.impact>2&&collisionCooldown<=0){const damage=clamp(lampHit.impact*.55,2,19);player.health=Math.max(0,player.health-damage);shake=clamp(lampHit.impact/45,.06,.55);impactSound(lampHit.impact);collisionCooldown=.5;if(mission){mission.penalty+=Math.round(damage*3);if(mission.id==='delivery')mission.cargo=Math.max(0,mission.cargo-damage);}}
   const solidForVehicle={near:(p,r)=>city.colliders.near(p,r).filter(b=>b.kind!=='lamp')};
   let collision=false;const forward={x:Math.sin(player.heading),z:Math.cos(player.heading)};for(const along of [-1.25,0,1.25]){const probe={x:player.x+forward.x*along,z:player.z+forward.z*along},before={...probe};if(collisionResolve(probe,.94,solidForVehicle)){player.x+=probe.x-before.x;player.z+=probe.z-before.z;collision=true;}}
-  for(const t of traffic){if(!t.mesh.visible)continue;const dx=player.x-t.x,dz=player.z-t.z,d=Math.hypot(dx,dz),min=t.bus?3.8:3.0;if(d<min){const factor=(min-d)/(d||1);player.x+=dx*factor;player.z+=dz*factor;t.hit=1.2;collision=true;}}
+  for(const t of traffic){if(!t.mesh.visible)continue;const hit=vehicleContact(player,t);if(hit){player.x+=hit.nx*(hit.depth+.006);player.z+=hit.nz*(hit.depth+.006);t.hit=1.2;collision=true;}}
   const b=map.bounds;if(player.x<b.minX+5||player.x>b.maxX-5||player.z<b.minZ+5||player.z>b.maxZ-5){player.x=clamp(player.x,b.minX+5,b.maxX-5);player.z=clamp(player.z,b.minZ+5,b.maxZ-5);collision=true;showToast('Llegaste al límite del prototipo. El centro queda detrás.',3);}
   if(collision){const impact=Math.abs(player.speed);player.speed*= -.16;player.steer*=.5;if(impact>3&&collisionCooldown<=0){const damage=clamp(impact*.8,2,24);player.health=Math.max(0,player.health-damage);if(mission){mission.penalty+=Math.round(damage*3);if(mission.id==='delivery')mission.cargo=Math.max(0,mission.cargo-damage);}shake=clamp(impact/45,.1,.65);collisionCooldown=.55;impactSound(impact);if(impact>9)showToast(mission?.id==='delivery'?'Choque · la carga sufrió daños':'Choque · cuidá el vehículo',2.5);}}
   if(player.health<=0){player.speed=0;showToast('El auto necesita ayuda. Presioná R para reubicar y reparar.',4);}animateCar(playerMesh,player,dt);
